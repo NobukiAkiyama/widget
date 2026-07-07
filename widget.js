@@ -1,4 +1,4 @@
-﻿/**
+/**
  * YouTube Widget v2.0 — anywidget JS Frontend
  * ============================================
  * CDN配信対応 / YouTube風UI
