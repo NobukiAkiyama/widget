@@ -12,20 +12,19 @@ Colab で実行する場合は最初の !pip / !curl / !deno セルを別途実�
 # ------------------------------------------------------------------------------
 # hkb_ui.html の場所を指定してください
 #
-# 【同じフォルダに置く場合】→ このままでOK、変更不要
-#   UI_HTML_PATH = None
+# 【変更不要・CDNから自動取得】→ このままでOK
+#   UI_HTML_PATH = "https://cdn.jsdelivr.net/gh/NobukiAkiyama/widget@main/hkb_ui.html"
 #
-# 【別の場所に置く場合】→ 下の None をパスに書き換える
+# 【ローカルファイルを使う場合】→ 下のURLをパスに書き換える
 #   書き方: パスを " " （ダブルクォート）で囲む
 #
 #   例（Google Drive）: UI_HTML_PATH = "/content/drive/MyDrive/hkb_ui.html"
 #   例（Colabルート）:  UI_HTML_PATH = "/content/hkb_ui.html"
-#   例（CDN）:          UI_HTML_PATH = "https://cdn.example.com/hkb_ui.html"
 #
 #   ❌ NG: UI_HTML_PATH = /content/hkb_ui.html    ← クォートなしはエラー
 #   ✅ OK: UI_HTML_PATH = "/content/hkb_ui.html"  ← クォートありが正しい
 # ------------------------------------------------------------------------------
-UI_HTML_PATH = None
+UI_HTML_PATH = "https://cdn.jsdelivr.net/gh/NobukiAkiyama/widget@main/hkb_ui.html"
 
 # ==============================================================================
 
