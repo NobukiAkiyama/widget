@@ -1,0 +1,608 @@
+<!--
+  hkb_ui.html
+  HKB_mini UI テンプレートファイル
+  Python 側から string.Template で変数を埋め込んで使用する。
+
+  テンプレートセクション:
+    <!-- SECTION:player -->   動画プレーヤー
+    <!-- SECTION:results -->  検索結果一覧
+    <!-- SECTION:error -->    エラー画面
+
+  プレースホルダー記法: ${variable_name}
+  ※ CSS/JS 内の { } はそのまま記述（Python の str.format とは非互換のため
+     string.Template を使用している）
+-->
+
+<!-- ============================================================ -->
+<!-- SECTION:player -->
+<!-- ============================================================ -->
+<template id="tpl-player">
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=SF+Pro+Display:wght@300;400;500;600;700&display=swap');
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: 'SF Pro Display', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: linear-gradient(135deg, #0a0a0a 0%, #1a1a1a 50%, #0a0a0a 100%);
+    color: #fff;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+  .main-container { max-width: 1400px; margin: 0 auto; padding: 20px; }
+  .header-section { display: flex; align-items: center; margin-bottom: 30px; gap: 15px; flex-wrap: wrap; }
+  .search-container { position: relative; flex: 1; max-width: 800px; order: 2; }
+  .button-group { display: flex; gap: 15px; order: 1; }
+  .search-input-group {
+    display: flex; align-items: center;
+    background: rgba(255,255,255,.1);
+    border: 1px solid rgba(255,255,255,.2);
+    border-radius: 12px;
+    backdrop-filter: blur(20px);
+    transition: all .3s ease; width: 100%;
+  }
+  .search-input-group:focus-within {
+    border-color: #007AFF;
+    background: rgba(255,255,255,.15);
+    box-shadow: 0 0 0 3px rgba(0,122,255,.3);
+  }
+  .search-input {
+    flex: 1; padding: 16px 20px;
+    background: transparent; border: none;
+    color: #fff; font-size: 16px; outline: none;
+  }
+  .search-input::placeholder { color: rgba(255,255,255,.6); }
+  .search-button {
+    background: transparent; border: none;
+    color: rgba(255,255,255,.7); padding: 16px 20px;
+    cursor: pointer; transition: color .3s ease;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .search-button:hover { color: #007AFF; }
+</style>
+<style>
+  .apple-button {
+    background: linear-gradient(135deg, #007AFF 0%, #5856D6 100%);
+    color: #fff; border: none; padding: 12px 24px;
+    border-radius: 12px; font-size: 16px; font-weight: 500;
+    cursor: pointer; transition: all .3s ease;
+    backdrop-filter: blur(20px); position: relative;
+    overflow: hidden; display: inline-flex; align-items: center;
+    white-space: nowrap; writing-mode: horizontal-tb;
+    flex: 0 0 auto; width: auto; min-width: max-content;
+  }
+  .apple-button::before {
+    content: ''; position: absolute; top: 0; left: -100%;
+    width: 100%; height: 100%;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,.2), transparent);
+    transition: left .5s;
+  }
+  .apple-button:hover::before { left: 100%; }
+  .apple-button:hover { transform: translateY(-2px); box-shadow: 0 8px 25px rgba(0,122,255,.4); }
+  .apple-button.secondary {
+    background: linear-gradient(135deg, rgba(255,255,255,.1) 0%, rgba(255,255,255,.05) 100%);
+    border: 1px solid rgba(255,255,255,.2);
+  }
+  .apple-button.secondary:hover {
+    background: linear-gradient(135deg, rgba(255,255,255,.15) 0%, rgba(255,255,255,.1) 100%);
+  }
+  .video-container { display: grid; grid-template-columns: 2fr 1fr; gap: 30px; margin-top: 30px; }
+  .video-player {
+    background: rgba(255,255,255,.05); border-radius: 20px; padding: 30px;
+    backdrop-filter: blur(20px); border: 1px solid rgba(255,255,255,.1);
+  }
+  .video-title { font-size: 28px; font-weight: 600; margin-bottom: 20px; color: #fff; line-height: 1.3; }
+  .video-wrapper {
+    position: relative; border-radius: 16px; overflow: hidden;
+    margin-bottom: 20px; box-shadow: 0 20px 40px rgba(0,0,0,.3);
+  }
+  .video-player video { width: 100%; height: auto; border-radius: 16px; display: block; }
+  .video-player video::cue {
+    background-color: rgba(0,0,0,.7); color: #fff;
+    font-family: 'SF Pro Display', -apple-system, sans-serif;
+    font-size: 16px; line-height: 1.4; padding: 4px 8px; border-radius: 4px;
+  }
+  .video-info-section {
+    background: rgba(255,255,255,.05); border-radius: 12px; padding: 20px;
+    margin-bottom: 20px; backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,.1);
+  }
+  .info-item { display: flex; align-items: center; margin-bottom: 12px; font-size: 14px; }
+  .info-label { color: rgba(255,255,255,.7); min-width: 100px; font-weight: 500; }
+  .info-value { color: #fff; font-weight: 400; }
+  .info-title-small { font-size: 14px; font-weight: 600; color: #fff; line-height: 1.4; }
+  .action-section {
+    background: rgba(255,255,255,.05); border-radius: 12px; padding: 20px;
+    backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,.1);
+  }
+  .action-group { display: flex; gap: 10px; margin-bottom: 15px; flex-wrap: wrap; }
+  .action-button {
+    display: flex; align-items: center; gap: 8px;
+    background: linear-gradient(135deg, rgba(255,255,255,.1) 0%, rgba(255,255,255,.05) 100%);
+    border: 1px solid rgba(255,255,255,.2); color: #fff;
+    padding: 10px 16px; border-radius: 8px; font-size: 14px; font-weight: 500;
+    cursor: pointer; transition: all .3s ease; flex: 1; min-width: 140px; justify-content: center;
+  }
+  .action-button:hover { background: linear-gradient(135deg, rgba(255,255,255,.15) 0%, rgba(255,255,255,.1) 100%); transform: translateY(-1px); }
+  .share-button:hover  { box-shadow: 0 4px 15px rgba(52,199,89,.3); }
+  .comment-button:hover { box-shadow: 0 4px 15px rgba(0,122,255,.3); }
+  .download-button:hover { box-shadow: 0 4px 15px rgba(255,149,0,.3); }
+</style>
+<style>
+  .related-videos {
+    background: rgba(255,255,255,.05); border-radius: 20px; padding: 30px;
+    backdrop-filter: blur(20px); border: 1px solid rgba(255,255,255,.1);
+  }
+  .related-videos h2 { font-size: 24px; font-weight: 600; margin-bottom: 25px; color: #fff; }
+  .related-video {
+    display: flex; margin-bottom: 20px;
+    background: rgba(255,255,255,.05); border-radius: 12px; overflow: hidden;
+    transition: all .3s ease; cursor: pointer; backdrop-filter: blur(10px);
+  }
+  .related-video:hover { transform: translateY(-3px); box-shadow: 0 10px 30px rgba(0,0,0,.3); background: rgba(255,255,255,.1); }
+  .thumbnail-wrapper { position: relative; width: 120px; height: 80px; overflow: hidden; }
+  .related-thumbnail { width: 100%; height: 100%; object-fit: cover; transition: transform .3s ease; }
+  .related-video:hover .related-thumbnail { transform: scale(1.1); }
+  .play-overlay {
+    position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(0,0,0,.5); display: flex; align-items: center;
+    justify-content: center; opacity: 0; transition: opacity .3s ease;
+  }
+  .related-video:hover .play-overlay { opacity: 1; }
+  .play-icon { width: 24px; height: 24px; fill: #fff; }
+  .related-info { padding: 15px; flex: 1; }
+  .related-info h3 { font-size: 14px; font-weight: 500; margin-bottom: 8px; color: #fff; line-height: 1.3; }
+  .channel-name { font-size: 12px; color: rgba(255,255,255,.7); margin-bottom: 4px; }
+  .view-count { font-size: 12px; color: rgba(255,255,255,.5); }
+  .description-section { margin-top: 20px; }
+  .description-preview {
+    background: rgba(255,255,255,.05); border-radius: 12px; padding: 20px;
+    backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,.1);
+  }
+  .description-text { color: #fff; line-height: 1.6; font-size: 14px; margin-bottom: 15px; white-space: pre-wrap; word-break: break-word; overflow-wrap: anywhere; }
+  .more-button { background: transparent; border: none; color: #007AFF; font-size: 14px; font-weight: 500; cursor: pointer; padding: 0; text-decoration: underline; }
+  .more-button:hover { color: #5856D6; }
+  .description-full {
+    background: rgba(255,255,255,.05); border-radius: 12px; padding: 20px;
+    backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,.1); margin-top: 10px;
+  }
+  .description-content { color: #fff; line-height: 1.6; font-size: 14px; margin-bottom: 15px; white-space: pre-wrap; }
+  .clickable-hashtag, .clickable-channel {
+    color: #007AFF; cursor: pointer; text-decoration: none; transition: color .3s ease;
+    padding: 2px 4px; border-radius: 4px; background: rgba(0,122,255,.1);
+  }
+  .clickable-hashtag:hover, .clickable-channel:hover { color: #5856D6; text-decoration: underline; background: rgba(0,122,255,.2); }
+  .clickable-timestamp {
+    color: #34C759; cursor: pointer; text-decoration: none; font-weight: 500;
+    padding: 2px 4px; border-radius: 4px; background: rgba(52,199,89,.1);
+  }
+  .clickable-timestamp:hover { color: #30D158; text-decoration: underline; background: rgba(52,199,89,.2); }
+  .less-button {
+    background: linear-gradient(135deg, rgba(255,255,255,.1) 0%, rgba(255,255,255,.05) 100%);
+    border: 1px solid rgba(255,255,255,.2); color: #fff;
+    padding: 8px 16px; border-radius: 8px; font-size: 14px; font-weight: 500; cursor: pointer;
+  }
+  #loading {
+    display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+    background: rgba(0,0,0,.8); z-index: 9999;
+    justify-content: center; align-items: center; backdrop-filter: blur(10px);
+  }
+  .loader {
+    width: 50px; height: 50px;
+    border: 3px solid rgba(255,255,255,.3); border-top: 3px solid #007AFF;
+    border-radius: 50%; animation: spin 1s linear infinite;
+  }
+  @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+  #suggestions {
+    position: absolute; background: rgba(255,255,255,.1);
+    border: 1px solid rgba(255,255,255,.2); border-top: none;
+    z-index: 99; width: 100%; max-height: 200px; overflow-y: auto;
+    border-radius: 0 0 12px 12px; backdrop-filter: blur(20px);
+  }
+  .suggestion { padding: 12px 20px; cursor: pointer; color: #fff; transition: background .3s ease; }
+  .suggestion:hover { background: rgba(255,255,255,.1); }
+  @media (max-width: 768px) {
+    .video-container { grid-template-columns: 1fr; }
+    .header-section { flex-direction: column; align-items: stretch; }
+    .button-group { justify-content: center; }
+    .search-container { max-width: none; order: 1; }
+  }
+</style>
+
+<div id="loading"><div class="loader"></div></div>
+<div class="main-container">
+  <div class="header-section">
+    <div class="button-group">
+      <button onclick="showPreviousResults()" class="apple-button">
+        <span class="button-text">前回の検索結果を表示</span>
+      </button>
+      ${recommend_button}
+    </div>
+    <div class="search-container" id="search-container">
+      <div class="search-input-group">
+        <input id="search-bar" placeholder="検索キーワードまたはYouTube URLを入力" type="text" class="search-input">
+        <button onclick="searchVideos()" class="search-button">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.35-4.35"></path>
+          </svg>
+        </button>
+      </div>
+      <div id="suggestions"></div>
+    </div>
+  </div>
+
+  <div class="video-container">
+    <div class="video-player">
+      <div class="video-wrapper">
+        <video id="videoPlayer" controls>
+          <source src="${video_url}" type="video/mp4">
+          ${subtitle_track}
+          Your browser does not support the video tag.
+        </video>
+      </div>
+      <div class="video-info-section">
+        <div class="info-header">
+          <div class="info-item"><span class="info-value info-title-small">${title}</span></div>
+          <div class="info-item">
+            <span class="info-label">チャンネル名:</span>
+            <span class="info-value"><span class="clickable-channel" data-channel="${channel_name}">${channel_name}</span></span>
+          </div>
+          <div class="info-item"><span class="info-label">再生回数:</span><span class="info-value">${view_count_fmt}</span></div>
+          <div class="info-item"><span class="info-label">公開日:</span><span class="info-value">${publish_date}</span></div>
+        </div>
+        <div class="description-section">
+          <div class="description-preview">
+            <div class="description-text" id="description-text" data-original-length="${description_length}">${description_preview}</div>
+            <button onclick="toggleFullDescription()" class="more-button" id="more-button" style="display:${more_button_display};">
+              <span class="button-text">もっと見る...</span>
+            </button>
+          </div>
+          <div class="description-full" id="description-full" style="display:none;">
+            <div class="description-content">${description_full}</div>
+            <button onclick="toggleFullDescription()" class="less-button"><span class="button-text">閉じる</span></button>
+          </div>
+        </div>
+      </div>
+      <div class="action-section">
+        <div class="action-group">
+          <button onclick="copyToClipboard()" class="action-button share-button">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"></path>
+              <polyline points="16,6 12,2 8,6"></polyline><line x1="12" y1="2" x2="12" y2="15"></line>
+            </svg>
+            <span>動画を共有</span>
+          </button>
+          <button onclick="openCommentViewer('${video_id}')" class="action-button comment-button">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+            </svg>
+            <span>コメントを表示</span>
+          </button>
+          <button onclick="downloadVideo()" class="action-button download-button">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="7,10 12,15 17,10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line>
+            </svg>
+            <span>${download_button_label}</span>
+          </button>
+        </div>
+      </div>
+    </div>
+    <div class="related-videos">
+      <h2>関連動画</h2>
+      ${related_videos_html}
+    </div>
+  </div>
+</div>
+
+<script>
+  function showLoading() { document.getElementById('loading').style.display = 'flex'; }
+  function hideLoading() { document.getElementById('loading').style.display = 'none'; }
+
+  function playRelatedVideo(url) {
+    showLoading();
+    google.colab.kernel.invokeFunction('notebook.play_video', [url], {});
+  }
+  function searchVideos() {
+    showLoading();
+    let query = document.getElementById("search-bar").value;
+    google.colab.kernel.invokeFunction('notebook.on_search_button_click', [query, 1], {});
+  }
+  function showPreviousResults() {
+    showLoading();
+    google.colab.kernel.invokeFunction('notebook.show_previous_results', [], {});
+  }
+  function showRecommendedVideos() {
+    showLoading();
+    google.colab.kernel.invokeFunction('notebook.show_recommended_videos', [], {});
+  }
+
+  function copyToClipboard() {
+    const shortenedUrl = '${shortened_url}';
+    if (shortenedUrl && shortenedUrl !== 'None') {
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(shortenedUrl)
+          .then(() => alert('URLがコピーされました: ' + shortenedUrl))
+          .catch(() => fallbackCopy(shortenedUrl));
+      } else { fallbackCopy(shortenedUrl); }
+    } else { alert('URLが利用できません'); }
+  }
+  function fallbackCopy(text) {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed'; ta.style.left = '-999999px';
+    document.body.appendChild(ta); ta.focus(); ta.select();
+    try { document.execCommand('copy'); alert('URLがコピーされました: ' + text); }
+    catch (e) { alert('URLのコピーに失敗しました'); }
+    document.body.removeChild(ta);
+  }
+
+  function toggleFullDescription() {
+    const preview = document.querySelector('.description-preview');
+    const full    = document.getElementById('description-full');
+    const moreBtn = document.getElementById('more-button');
+    if (full.style.display === 'none') {
+      preview.style.display = 'none'; full.style.display = 'block'; moreBtn.style.display = 'none';
+    } else {
+      preview.style.display = 'block'; full.style.display = 'none';
+      const dt = document.querySelector('.description-text');
+      if (dt && parseInt(dt.getAttribute('data-original-length')) > 200) moreBtn.style.display = 'block';
+    }
+  }
+
+  function downloadVideo() {
+    showLoading();
+    const IS_LOCAL = ${is_local_js};
+    const videoEl  = document.getElementById('videoPlayer');
+    const src = (videoEl && videoEl.currentSrc) ? videoEl.currentSrc : '';
+    if (src.startsWith('data:')) {
+      try {
+        const titleEl = document.querySelector('.info-title-small');
+        let fn = (titleEl ? titleEl.textContent : 'video').replace(/[<>:"\/\\|?*]/g,'').trim() || 'video';
+        const a = document.createElement('a'); a.href = src; a.download = fn + '.mp4';
+        document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      } catch(e) { console.error('ダウンロード失敗:', e); }
+      finally { hideLoading(); }
+    } else {
+      google.colab.kernel.invokeFunction('notebook.download_video', ['${video_id}'], {});
+    }
+  }
+
+  function openCommentViewer(videoId) {
+    window.open('https://commentviewer.com/?v=' + videoId, '_blank');
+  }
+
+  let debounceTimer;
+  const searchBar    = document.getElementById('search-bar');
+  const suggestionsDiv = document.getElementById('suggestions');
+  searchBar.addEventListener('input', function() {
+    clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(() => {
+      const q = this.value;
+      if (q.length > 0) google.colab.kernel.invokeFunction('notebook.get_suggestions', [q], {});
+      else suggestionsDiv.innerHTML = '';
+    }, 300);
+  });
+  function displaySuggestions(suggestions) {
+    suggestionsDiv.innerHTML = '';
+    suggestions.forEach(s => {
+      const d = document.createElement('div'); d.className = 'suggestion'; d.textContent = s;
+      d.onclick = () => { searchBar.value = s; suggestionsDiv.innerHTML = ''; searchVideos(); };
+      suggestionsDiv.appendChild(d);
+    });
+  }
+
+  document.addEventListener('click', function(e) {
+    if (e.target.classList.contains('clickable-hashtag')) {
+      showLoading();
+      google.colab.kernel.invokeFunction('notebook.on_search_button_click', ['#' + e.target.getAttribute('data-hashtag'), 1], {});
+    }
+    if (e.target.classList.contains('clickable-channel')) {
+      showLoading();
+      google.colab.kernel.invokeFunction('notebook.on_search_button_click', ['channel:' + e.target.getAttribute('data-channel'), 1], {});
+    }
+    if (e.target.classList.contains('clickable-timestamp')) {
+      const video = document.getElementById('videoPlayer');
+      if (video) {
+        const t = parseInt(e.target.getAttribute('data-hours')||0)*3600
+                + parseInt(e.target.getAttribute('data-minutes')||0)*60
+                + parseInt(e.target.getAttribute('data-seconds')||0);
+        if (t >= 0 && t <= video.duration) { video.currentTime = t; video.play(); }
+      }
+    }
+  });
+
+  document.querySelectorAll('.related-video').forEach(el => {
+    el.addEventListener('click', function() {
+      const url = this.getAttribute('data-video-url');
+      const id  = this.getAttribute('data-video-id');
+      playRelatedVideo(url || 'https://www.youtube.com/watch?v=' + id);
+    });
+  });
+
+  const vt = document.getElementById('videoPlayer');
+  if (vt && vt.textTracks && vt.textTracks.length > 0) vt.textTracks[0].mode = 'showing';
+</script>
+</template>
+<!-- END SECTION:player -->
+
+
+<!-- ============================================================ -->
+<!-- SECTION:results -->
+<!-- ============================================================ -->
+<template id="tpl-results">
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=SF+Pro+Display:wght@300;400;500;600;700&display=swap');
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: 'SF Pro Display', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: linear-gradient(135deg, #0a0a0a 0%, #1a1a1a 50%, #0a0a0a 100%);
+    color: #fff; min-height: 100vh; overflow-x: hidden;
+  }
+  .main-container { max-width: 1400px; margin: 0 auto; padding: 20px; }
+  .header-section { display: flex; align-items: center; margin-bottom: 50px; gap: 15px; }
+  .search-container { position: relative; flex: 1; max-width: 800px; width: 100%; }
+  .search-input-group {
+    display: flex; align-items: center;
+    background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.2);
+    border-radius: 12px; backdrop-filter: blur(20px); transition: all .3s ease; width: 100%;
+  }
+  .search-input-group:focus-within { border-color:#007AFF; background:rgba(255,255,255,.15); box-shadow:0 0 0 3px rgba(0,122,255,.3); }
+  .search-input { flex:1; padding:16px 20px; background:transparent; border:none; color:#fff; font-size:16px; outline:none; }
+  .search-input::placeholder { color: rgba(255,255,255,.6); }
+  .search-button { background:transparent; border:none; color:rgba(255,255,255,.7); padding:16px 20px; cursor:pointer; transition:color .3s; display:flex; align-items:center; justify-content:center; }
+  .search-button:hover { color: #007AFF; }
+  .apple-button {
+    background: linear-gradient(135deg, #007AFF 0%, #5856D6 100%);
+    color:#fff; border:none; padding:12px 24px; border-radius:12px; font-size:16px; font-weight:500;
+    cursor:pointer; transition:all .3s ease; backdrop-filter:blur(20px); position:relative; overflow:hidden;
+  }
+  .apple-button::before { content:''; position:absolute; top:0; left:-100%; width:100%; height:100%; background:linear-gradient(90deg,transparent,rgba(255,255,255,.2),transparent); transition:left .5s; }
+  .apple-button:hover::before { left: 100%; }
+  .apple-button:hover { transform:translateY(-2px); box-shadow:0 8px 25px rgba(0,122,255,.4); }
+  .apple-button.secondary { background:linear-gradient(135deg,rgba(255,255,255,.1) 0%,rgba(255,255,255,.05) 100%); border:1px solid rgba(255,255,255,.2); }
+  .apple-button.secondary:hover { background:linear-gradient(135deg,rgba(255,255,255,.15) 0%,rgba(255,255,255,.1) 100%); }
+  .apple-button:disabled { opacity:.5; cursor:not-allowed; transform:none; }
+  .page-title { font-size:32px; font-weight:600; margin-bottom:30px; color:#fff; text-align:center; }
+  .results-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(300px,1fr)); gap:25px; margin-bottom:40px; }
+  .result-card {
+    background:rgba(255,255,255,.05); border-radius:16px; overflow:hidden;
+    transition:all .3s ease; cursor:pointer; backdrop-filter:blur(20px); border:1px solid rgba(255,255,255,.1);
+  }
+  .result-card:hover { transform:translateY(-5px); box-shadow:0 15px 40px rgba(0,0,0,.3); background:rgba(255,255,255,.1); }
+  .thumbnail-container { position:relative; width:100%; height:180px; overflow:hidden; }
+  .result-thumbnail { width:100%; height:100%; object-fit:cover; transition:transform .3s ease; }
+  .result-card:hover .result-thumbnail { transform: scale(1.05); }
+  .play-overlay { position:absolute; top:0; left:0; right:0; bottom:0; background:rgba(0,0,0,.5); display:flex; align-items:center; justify-content:center; opacity:0; transition:opacity .3s ease; }
+  .result-card:hover .play-overlay { opacity: 1; }
+  .play-icon { width:40px; height:40px; fill:#fff; }
+  .result-info { padding: 20px; }
+  .result-info h3 { font-size:16px; font-weight:500; margin-bottom:10px; color:#fff; line-height:1.4; }
+  .channel-name { font-size:14px; color:rgba(255,255,255,.7); margin-bottom:5px; }
+  .view-count { font-size:12px; color:rgba(255,255,255,.5); }
+  .pagination { display:flex; justify-content:center; align-items:center; margin-top:40px; gap:20px; }
+  .page-info { color:rgba(255,255,255,.8); font-size:16px; font-weight:500; }
+  #loading { display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,.8); z-index:9999; justify-content:center; align-items:center; backdrop-filter:blur(10px); }
+  .loader { width:50px; height:50px; border:3px solid rgba(255,255,255,.3); border-top:3px solid #007AFF; border-radius:50%; animation:spin 1s linear infinite; }
+  @keyframes spin { 0%{transform:rotate(0deg)} 100%{transform:rotate(360deg)} }
+  #suggestions { position:absolute; background:rgba(255,255,255,.1); border:1px solid rgba(255,255,255,.2); border-top:none; z-index:99; width:100%; max-height:200px; overflow-y:auto; border-radius:0 0 12px 12px; backdrop-filter:blur(20px); }
+  .suggestion { padding:12px 20px; cursor:pointer; color:#fff; transition:background .3s ease; }
+  .suggestion:hover { background: rgba(255,255,255,.1); }
+  @media (max-width:768px) {
+    .results-grid { grid-template-columns:1fr; }
+    .header-section { flex-direction:column; align-items:stretch; }
+    .search-container { max-width:none; order:1; }
+  }
+</style>
+
+<div id="loading"><div class="loader"></div></div>
+<div class="main-container">
+  <h1 class="page-title">${title}</h1>
+  <div class="header-section">
+    <div class="button-group">${recommend_button}</div>
+    <div class="search-container" id="search-container">
+      <div class="search-input-group">
+        <input id="search-bar" placeholder="検索キーワードまたはYouTube URLを入力" type="text" class="search-input">
+        <button onclick="searchVideos()" class="search-button">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.35-4.35"></path>
+          </svg>
+        </button>
+      </div>
+      <div id="suggestions"></div>
+    </div>
+  </div>
+  <div class="results-grid">${result_html}</div>
+  ${pagination_html}
+</div>
+
+<script>
+  function showLoading() { document.getElementById('loading').style.display = 'flex'; }
+  function hideLoading() { document.getElementById('loading').style.display = 'none'; }
+  function playVideo(url) { showLoading(); google.colab.kernel.invokeFunction('notebook.play_video', [url], {}); }
+  function searchVideos() { showLoading(); let q=document.getElementById("search-bar").value; google.colab.kernel.invokeFunction('notebook.on_search_button_click',[q,1],{}); }
+  function showRecommendedVideos() { showLoading(); google.colab.kernel.invokeFunction('notebook.show_recommended_videos',[],{}); }
+  function changePage(page) { showLoading(); google.colab.kernel.invokeFunction('notebook.change_page',[page],{}); }
+
+  let debounceTimer;
+  const searchBar = document.getElementById('search-bar');
+  const suggestionsDiv = document.getElementById('suggestions');
+  searchBar.addEventListener('input', function() {
+    clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(() => {
+      const q = this.value;
+      if (q.length > 0) google.colab.kernel.invokeFunction('notebook.get_suggestions',[q],{});
+      else suggestionsDiv.innerHTML = '';
+    }, 300);
+  });
+  function displaySuggestions(suggestions) {
+    suggestionsDiv.innerHTML = '';
+    suggestions.forEach(s => {
+      const d = document.createElement('div'); d.className='suggestion'; d.textContent=s;
+      d.onclick = () => { searchBar.value=s; suggestionsDiv.innerHTML=''; searchVideos(); };
+      suggestionsDiv.appendChild(d);
+    });
+  }
+  document.querySelectorAll('.result-card').forEach(card => {
+    card.addEventListener('click', function() {
+      const url = this.getAttribute('data-video-url');
+      const id  = this.getAttribute('data-video-id');
+      playVideo(url || 'https://www.youtube.com/watch?v=' + id);
+    });
+  });
+</script>
+</template>
+<!-- END SECTION:results -->
+
+
+<!-- ============================================================ -->
+<!-- SECTION:error -->
+<!-- ============================================================ -->
+<template id="tpl-error">
+<style>
+  body { font-family:-apple-system,BlinkMacSystemFont,sans-serif; background:linear-gradient(135deg,#0a0a0a 0%,#1a1a1a 50%,#0a0a0a 100%); color:#fff; min-height:100vh; padding:20px; }
+  .error-container { background:rgba(255,255,255,.05); border-radius:20px; padding:40px; max-width:1000px; margin:0 auto; backdrop-filter:blur(20px); border:1px solid rgba(255,255,255,.1); }
+  .error-title { font-size:32px; font-weight:600; margin-bottom:20px; color:#ff6b6b; text-align:center; }
+  .error-code { background:rgba(255,255,255,.1); border-radius:8px; padding:15px; margin:20px 0; font-family:monospace; color:#007AFF; text-align:center; }
+  .logs-section { background:rgba(0,0,0,.3); border-radius:12px; padding:20px; margin:20px 0; max-height:300px; overflow-y:auto; }
+  .logs-title { color:#007AFF; font-size:18px; font-weight:600; margin-bottom:15px; text-align:center; }
+  .error-log { background:rgba(255,107,107,.1); border-left:3px solid #ff6b6b; padding:8px 12px; margin:5px 0; border-radius:4px; font-family:monospace; font-size:12px; color:#ff9999; }
+  .info-log  { background:rgba(255,255,255,.05); border-left:3px solid #007AFF; padding:8px 12px; margin:5px 0; border-radius:4px; font-family:monospace; font-size:12px; color:#ccc; }
+  .action-buttons { display:flex; gap:15px; justify-content:center; margin-top:30px; flex-wrap:wrap; }
+  .action-button { background:linear-gradient(135deg,#007AFF 0%,#5856D6 100%); color:#fff; border:none; padding:12px 24px; border-radius:12px; font-size:16px; cursor:pointer; transition:all .3s ease; }
+  .action-button:hover { transform:translateY(-2px); box-shadow:0 8px 25px rgba(0,122,255,.4); }
+  .secondary-button { background:rgba(255,255,255,.1); border:1px solid rgba(255,255,255,.2); }
+  .copy-logs-button { background:linear-gradient(135deg,#34C759 0%,#30D158 100%); }
+</style>
+<div class="error-container">
+  <h1 class="error-title">⚠️ システムエラー</h1>
+  <p style="text-align:center;font-size:18px;margin-bottom:20px;">${error_message}</p>
+  <p style="text-align:center;color:rgba(255,255,255,.7);">発生場所: ${error_context}</p>
+  <div class="error-code">エラーコード: ${error_code}</div>
+  ${video_url_line}
+  <div class="logs-section">
+    <div class="logs-title">📋 直近のシステムログ</div>
+    ${logs_html}
+  </div>
+  <div class="action-buttons">
+    <button onclick="copyLogs()" class="action-button copy-logs-button">📋 ログをコピー</button>
+    <button onclick="showRecommendedVideos()" class="action-button">🎬 おすすめ動画を表示</button>
+    <button onclick="location.reload()" class="action-button secondary-button">🔄 ページ再読み込み</button>
+  </div>
+</div>
+<script>
+  function showRecommendedVideos() { google.colab.kernel.invokeFunction('notebook.show_recommended_videos',[],{}); }
+  function copyLogs() {
+    const logText = document.querySelector('.logs-section').innerText;
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(logText).then(() => alert('ログ情報がクリップボードにコピーされました')).catch(() => fallbackCopy(logText));
+    } else { fallbackCopy(logText); }
+  }
+  function fallbackCopy(text) {
+    const ta = document.createElement('textarea'); ta.value = text;
+    ta.style.position='fixed'; ta.style.left='-999999px';
+    document.body.appendChild(ta); ta.focus(); ta.select();
+    try { document.execCommand('copy'); alert('ログ情報がクリップボードにコピーされました'); }
+    catch(e) { alert('ログのコピーに失敗しました'); }
+    document.body.removeChild(ta);
+  }
+</script>
+</template>
+<!-- END SECTION:error -->
